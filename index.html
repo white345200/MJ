@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="googlebot" content="noindex, nofollow" />
+  <title>台灣正宗 16 張麻將 — 線上視訊語音好友桌</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- PeerJS CDN: 免後端伺服器即可在 GitHub Pages 達成 4 人 P2P 連線與 WebRTC 視訊語音 -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- 大廳 / 開房畫面 -->
+  <div id="lobby-screen" class="screen active">
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <div class="lobby-logo">🀄</div>
+        <div>
+          <h1>台灣正宗 16 張麻將</h1>
+          <p class="subtitle">4人線上連線・即時視訊語音・完整算台結算・GitHub Pages 免架站</p>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label for="input-nickname">你的暱稱</label>
+        <input id="input-nickname" type="text" maxlength="12" placeholder="輸入暱稱 (例如：阿明)" value="雀聖" />
+      </div>
+
+      <div class="lobby-grid">
+        <!-- 開新房間 -->
+        <div class="lobby-panel">
+          <h3>🏠 開新牌桌 (當房主)</h3>
+          <div class="rules-grid">
+            <div>
+              <label for="select-stakes">底 / 台</label>
+              <select id="select-stakes">
+                <option value="50,20">50 / 20 (休閒場)</option>
+                <option value="100,20" selected>100 / 20 (經典場)</option>
+                <option value="300,100">300 / 100 (刺激場)</option>
+                <option value="500,200">500 / 200 (豪氣場)</option>
+              </select>
+            </div>
+            <div>
+              <label for="select-rounds">局數設定</label>
+              <select id="select-rounds">
+                <option value="1">東風戰 (1 圈)</option>
+                <option value="4" selected>正宗一將 (4 圈)</option>
+              </select>
+            </div>
+            <div>
+              <label for="select-turn-time">出牌計時</label>
+              <select id="select-turn-time">
+                <option value="0">不限時</option>
+                <option value="10">10 秒 (快棋)</option>
+                <option value="15" selected>15 秒 (標準)</option>
+                <option value="20">20 秒 (輕鬆)</option>
+                <option value="30">30 秒 (悠閒)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row compact">
+            <label for="input-custom-room">自訂房號 (選填，留空隨機)</label>
+            <input id="input-custom-room" type="text" maxlength="8" placeholder="例如：8888" />
+          </div>
+          <button id="btn-create-room" class="btn btn-primary full-width">建立線上房間</button>
+        </div>
+
+        <!-- 加入房間 -->
+        <div class="lobby-panel">
+          <h3>🚪 加入好友房間</h3>
+          <div class="form-row compact">
+            <label for="input-join-room">輸入 4 碼房號</label>
+            <input id="input-join-room" type="text" maxlength="8" placeholder="例如：A7K9" />
+          </div>
+          <button id="btn-join-room" class="btn btn-gold full-width">連線加入房間</button>
+
+          <div class="divider"><span>或</span></div>
+
+          <button id="btn-solo-play" class="btn btn-secondary full-width">🤖 單機立即開局 (對戰 3 位電腦)</button>
+        </div>
+      </div>
+
+      <div id="lobby-status" class="status-banner hidden"></div>
+
+      <!-- 等待室 (連線成功、尚未開局時顯示) -->
+      <div id="waiting-room" class="waiting-room hidden">
+        <div class="waiting-header">
+          <div>
+            <span class="badge-room">房號：<strong id="wr-room-code">----</strong></span>
+            <span id="wr-rules-label" class="muted">100底 / 20台・正宗一將</span>
+          </div>
+          <div class="waiting-actions">
+            <button id="btn-copy-link" class="btn btn-sm btn-gold">📋 複製邀請連結</button>
+            <button id="btn-wr-av" class="btn btn-sm btn-secondary">📹 測試視訊/麥克風</button>
+          </div>
+        </div>
+
+        <div id="wr-seats" class="wr-seats"></div>
+
+        <div class="waiting-footer">
+          <button id="btn-start-match" class="btn btn-primary">🀄 立即開局 (空位自動補電腦)</button>
+          <button id="btn-leave-room" class="btn btn-danger-outline">離開房間</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 麻將牌桌主畫面 -->
+  <div id="game-screen" class="screen">
+    <!-- 頂部工具列 -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="room-pill" id="hud-room-pill" title="點擊複製邀請連結">
+          房號：<strong id="hud-room-code">----</strong> 📋
+        </span>
+        <span class="round-pill" id="hud-round-info">東風圈 第1局</span>
+        <span class="wall-pill">剩餘牌牆：<strong id="hud-wall-count">0</strong> 張</span>
+        <span class="stakes-pill" id="hud-stakes">100 / 20</span>
+      </div>
+
+      <div class="top-right">
+        <button id="btn-av-join" class="btn btn-sm btn-gold" title="開啟視訊與語音通話">📹 開啟視訊/語音</button>
+        <button id="btn-toggle-mic" class="btn btn-sm btn-secondary hidden" title="麥克風開關">🎤 麥克風</button>
+        <button id="btn-toggle-cam" class="btn btn-sm btn-secondary hidden" title="攝影機開關">📷 鏡頭</button>
+        <button id="btn-toggle-sound" class="btn btn-sm btn-secondary" title="音效與語音喊牌開關">🔊 音效開</button>
+        <button id="btn-open-ledger" class="btn btn-sm btn-secondary">📊 戰績結算</button>
+        <button id="btn-open-rules" class="btn btn-sm btn-secondary">📖 算台表</button>
+        <button id="btn-toggle-chat" class="btn btn-sm btn-secondary">💬 聊天</button>
+        <button id="btn-exit-game" class="btn btn-sm btn-danger-outline">離開</button>
+      </div>
+    </header>
+
+    <!-- 牌桌區域 -->
+    <main class="table-stage">
+      <!-- 對家 (上方) -->
+      <section class="seat-zone seat-top" data-pos="2">
+        <div class="player-card" id="card-pos-2"></div>
+        <div class="seat-tiles-row">
+          <div class="hand-back-row horizontal" id="hand-pos-2"></div>
+          <div class="melds-row" id="melds-pos-2"></div>
+        </div>
+      </section>
+
+      <!-- 左家 (上家) -->
+      <section class="seat-zone seat-left" data-pos="3">
+        <div class="player-card" id="card-pos-3"></div>
+        <div class="seat-tiles-col">
+          <div class="hand-back-row vertical" id="hand-pos-3"></div>
+          <div class="melds-row vertical" id="melds-pos-3"></div>
+        </div>
+      </section>
+
+      <!-- 中央牌河與羅盤 -->
+      <section class="table-center">
+        <div class="discard-river river-top" id="river-pos-2"></div>
+        <div class="center-middle-row">
+          <div class="discard-river river-left" id="river-pos-3"></div>
+          <div class="center-compass" id="center-compass">
+            <div class="compass-wind top" id="cw-2">西</div>
+            <div class="compass-wind left" id="cw-3">北</div>
+            <div class="compass-core">
+              <div class="compass-round" id="compass-round">東風</div>
+              <div class="compass-wall" id="compass-wall">64</div>
+              <div class="compass-timer hidden" id="compass-timer">15s</div>
+            </div>
+            <div class="compass-wind right" id="cw-1">南</div>
+            <div class="compass-wind bottom" id="cw-0">東</div>
+          </div>
+          <div class="discard-river river-right" id="river-pos-1"></div>
+        </div>
+        <div class="discard-river river-bottom" id="river-pos-0"></div>
+
+        <!-- 喊牌特效橫幅 (吃/碰/槓/胡/自摸/補花) -->
+        <div id="callout-banner" class="callout-banner hidden"></div>
+      </section>
+
+      <!-- 右家 (下家) -->
+      <section class="seat-zone seat-right" data-pos="1">
+        <div class="player-card" id="card-pos-1"></div>
+        <div class="seat-tiles-col">
+          <div class="hand-back-row vertical" id="hand-pos-1"></div>
+          <div class="melds-row vertical" id="melds-pos-1"></div>
+        </div>
+      </section>
+
+      <!-- 自己 (下方) -->
+      <section class="seat-zone seat-bottom" data-pos="0">
+        <!-- 聽牌提示條 -->
+        <div id="ting-bar" class="ting-bar hidden"></div>
+
+        <!-- 吃碰槓胡操作列 -->
+        <div id="action-bar" class="action-bar hidden"></div>
+
+        <!-- 吃牌組合選擇器 -->
+        <div id="chow-picker" class="chow-picker hidden"></div>
+
+        <div class="my-area-row">
+          <div class="player-card self-card" id="card-pos-0"></div>
+          <div class="my-tiles-container">
+            <div class="my-melds-and-flowers">
+              <div class="melds-row" id="melds-pos-0"></div>
+            </div>
+            <div class="my-hand" id="hand-pos-0"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 側邊聊天抽屜 -->
+    <aside id="chat-drawer" class="chat-drawer hidden">
+      <div class="chat-header">
+        <h4>💬 牌桌聊天室</h4>
+        <button id="btn-close-chat" class="btn-icon">✕</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <div class="quick-phrases">
+        <button class="chip" data-phrase="快點出牌啦～">快點啦～</button>
+        <button class="chip" data-phrase="手氣真好！">手氣好！</button>
+        <button class="chip" data-phrase="不要再碰了QQ">別碰了QQ</button>
+        <button class="chip" data-phrase="我要自摸囉！">要自摸囉！</button>
+        <button class="chip" data-phrase="打完這將再來一將！">再來一將！</button>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" maxlength="80" placeholder="輸入訊息..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-sm">送出</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- 結算視窗 (每局胡牌/流局彈出) -->
+  <div id="settlement-modal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="settle-title">🎉 胡牌結算</h2>
+        <span id="settle-subtitle" class="muted"></span>
+      </div>
+      <div id="settle-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-settle-next" class="btn btn-primary">開始下一局</button>
+        <button id="btn-settle-close" class="btn btn-secondary">檢視牌桌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 戰績結算總表 Modal -->
+  <div id="ledger-modal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2>📊 本場戰績結算表</h2>
+        <button class="btn-icon modal-close" data-close="ledger-modal">✕</button>
+      </div>
+      <div id="ledger-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-copy-ledger" class="btn btn-gold">📋 複製戰績文字 (貼到 LINE)</button>
+        <button class="btn btn-secondary modal-close" data-close="ledger-modal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 台灣 16 張算台參考表 Modal -->
+  <div id="rules-modal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2>📖 台灣正宗 16 張麻將算台表</h2>
+        <button class="btn-icon modal-close" data-close="rules-modal">✕</button>
+      </div>
+      <div class="modal-body rules-doc">
+        <div class="rules-columns">
+          <div>
+            <h4>基本台數</h4>
+            <ul>
+              <li><strong>莊家</strong>：1 台</li>
+              <li><strong>連 N 拉 N</strong>：2×N 台 (連一拉一 +2台，連二拉二 +4台)</li>
+              <li><strong>自摸 / 門清</strong>：各 1 台</li>
+              <li><strong>門清一摸三</strong>：3 台 (門清+自摸+不求人)</li>
+              <li><strong>獨聽 (邊/嵌/單釣)</strong>：1 台</li>
+              <li><strong>正花</strong>：每張 1 台 (東1/5、南2/6、西3/7、北4/8)</li>
+              <li><strong>圈風刻 / 門風刻</strong>：各 1 台</li>
+              <li><strong>中 / 發 / 白 刻</strong>：各 1 台</li>
+              <li><strong>槓上開花 / 搶槓 / 海底撈月</strong>：各 1 台</li>
+            </ul>
+          </div>
+          <div>
+            <h4>大牌與特殊牌型</h4>
+            <ul>
+              <li><strong>平胡</strong>：2 台 (全順子、無字、無花、非自摸、非獨聽)</li>
+              <li><strong>全求人</strong>：2 台 (全吃碰明槓，單釣放槍)</li>
+              <li><strong>花槓 (春夏秋冬 / 梅蘭竹菊)</strong>：2 台</li>
+              <li><strong>三暗刻 / 四暗刻 / 五暗刻</strong>：2 / 5 / 8 台</li>
+              <li><strong>碰碰胡 / 混一色 / 小三元</strong>：4 台</li>
+              <li><strong>清一色 / 大三元 / 小四喜 / 字一色</strong>：8 台</li>
+              <li><strong>嚦咕嚦咕 (8對子+1刻)</strong>：8 台</li>
+              <li><strong>八仙過海 (8張花牌)</strong>：8 台</li>
+              <li><strong>大四喜 / 天胡 / 地胡 / 人胡</strong>：16 台</li>
+            </ul>
+          </div>
+        </div>
+        <p class="muted small">※ 計分公式：<strong>輸贏金額 = 底 + (總台數 × 每台)</strong>。閒家自摸時，莊家需額外支付莊家台與連莊台。牌牆剩 16 張 (鐵八墩) 時流局臭莊並連莊。</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary modal-close" data-close="rules-modal">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/tiles.js"></script>
+  <script src="js/hu-engine.js"></script>
+  <script src="js/game-engine.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
