@@ -29,11 +29,14 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
   background: radial-gradient(circle at 50% 40%, var(--felt-center), var(--felt-edge) 75%, var(--bg-dark));
   color: var(--text-main);
   overflow: hidden;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 .hidden { display: none !important; }
@@ -458,6 +461,18 @@ select option {
   font-weight: 800;
   padding: 1px 5px;
   border-radius: 5px;
+}
+.video-box .hand-count-tag {
+  display: none;
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #d5f5e3;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
 }
 .video-box .mic-indicator {
   position: absolute;
@@ -1187,23 +1202,354 @@ select option {
 }
 
 /* ==========================================================================
-   響應式設計 (平板與手機橫向)
+   響應式設計 (平板、手機直向 & 手機橫向完整自適應)
    ========================================================================== */
-@media (max-width: 900px) {
+
+/* 平板與窄螢幕桌機 */
+@media (max-width: 960px) {
   .lobby-grid, .rules-columns { grid-template-columns: 1fr; }
   .wr-seats { grid-template-columns: repeat(2, 1fr); }
   .table-stage {
-    grid-template-columns: 112px 1fr 112px;
-    grid-template-rows: 96px 1fr 134px;
+    grid-template-columns: 108px 1fr 108px;
+    grid-template-rows: 92px 1fr 136px;
   }
-  .player-card { width: 108px; padding: 4px; }
-  .video-box { height: 48px; }
-  .tile-hand { width: 34px; height: 48px; }
+  .player-card { width: 102px; padding: 4px; }
+  .video-box { height: 46px; }
+  .tile-hand { width: 36px; height: 50px; }
   .tile-sm { width: 22px; height: 31px; }
-  .tile-discard { width: 29px; height: 41px; }
-  .tile-discard .tile-wan .wan-num { font-size: 0.74rem; }
+  .tile-discard { width: 30px; height: 42px; }
+  .tile-discard .tile-wan .wan-num { font-size: 0.76rem; }
   .tile-discard .tile-wan .wan-char { font-size: 0.72rem; }
-  .tile-discard .honor-char { font-size: 1rem; }
-  .river-left, .river-right { width: 136px; }
-  .center-compass { width: 92px; height: 92px; }
+  .tile-discard .honor-char { font-size: 1.02rem; }
+  .river-left, .river-right { width: 132px; }
+  .center-compass { width: 90px; height: 90px; }
+}
+
+/* 手機直向 (寬度 <= 680px)：全自適應雙排大牌手牌 + 緊湊牌桌 */
+@media (max-width: 680px) {
+  #lobby-screen {
+    align-items: flex-start;
+    padding: 10px;
+  }
+  .lobby-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .lobby-header h1 { font-size: 1.3rem; }
+  .subtitle { font-size: 0.78rem; }
+  .rules-grid { grid-template-columns: 1fr; gap: 8px; }
+  .waiting-footer { flex-direction: column; }
+
+  /* 頂部工具列：圖示化精簡，絕不超出螢幕 */
+  .top-bar {
+    height: auto;
+    min-height: 44px;
+    padding: 4px 8px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .top-left {
+    gap: 4px;
+    flex: 1 1 auto;
+  }
+  .top-right {
+    gap: 4px;
+    justify-content: flex-end;
+  }
+  .room-pill, .round-pill, .wall-pill, .stakes-pill {
+    font-size: 0.72rem;
+    padding: 3px 7px;
+  }
+  .wall-pill, .stakes-pill { display: none; }
+  .top-right .btn-sm {
+    padding: 5px 8px;
+    font-size: 0.85rem;
+  }
+  .top-right .btn-label { display: none; }
+
+  /* 牌桌主格線：極窄左右欄 + 寬敞中央牌河 + 下方雙排大牌區 */
+  .table-stage {
+    grid-template-columns: 64px 1fr 64px;
+    grid-template-rows: 62px 1fr auto;
+    padding: 4px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 3px;
+  }
+
+  /* 隱藏裝飾用他家牌背，改顯示卡片上的「16張」徽章，釋放大量空間 */
+  .hand-back-row { display: none; }
+  .video-box .hand-count-tag { display: inline-block; }
+
+  /* 精簡玩家視訊卡片 */
+  .player-card {
+    width: 62px;
+    padding: 3px;
+    border-radius: 8px;
+    gap: 2px;
+  }
+  .video-box { height: 42px; border-radius: 6px; }
+  .video-box .wind-tag { font-size: 0.62rem; padding: 0 4px; top: 2px; left: 2px; }
+  .video-box .dealer-tag { font-size: 0.6rem; padding: 0 4px; top: 2px; right: 2px; }
+  .player-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 0.68rem;
+    gap: 0;
+  }
+  .player-name { max-width: 100%; }
+  .flower-strip { min-height: 0; gap: 1px; }
+  .flower-badge { font-size: 0.58rem; padding: 0 3px; }
+
+  /* 對家 (上方) 改為橫向緊湊列 */
+  .seat-top {
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .seat-top .player-card {
+    width: auto;
+    min-width: 145px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .seat-top .video-box {
+    width: 52px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+  .seat-top .player-meta {
+    align-items: flex-start;
+    font-size: 0.72rem;
+  }
+  .seat-top .melds-row {
+    max-width: 52vw;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  /* 左右家面子縮小 */
+  .seat-left .melds-row, .seat-right .melds-row {
+    max-height: 110px;
+    overflow-y: auto;
+  }
+  .tile-sm { width: 18px; height: 25px; }
+  .tile-sm .tile-wan .wan-num { font-size: 0.55rem; }
+  .tile-sm .tile-wan .wan-char { font-size: 0.52rem; }
+  .tile-sm .honor-char { font-size: 0.72rem; }
+
+  /* 中央牌河與羅盤：完全不超出螢幕寬度 */
+  .table-center {
+    gap: 3px;
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+  .center-middle-row {
+    gap: 4px;
+    width: 100%;
+    align-items: stretch;
+  }
+  .center-compass {
+    width: 68px;
+    height: 68px;
+    border-radius: 12px;
+    align-self: center;
+  }
+  .compass-round { font-size: 0.65rem; }
+  .compass-wall { font-size: 0.98rem; }
+  .compass-wind { font-size: 0.62rem; padding: 1px 4px; }
+  .compass-timer { font-size: 0.62rem; padding: 0 5px; }
+
+  .discard-river {
+    padding: 3px;
+    gap: 2px;
+    border-radius: 6px;
+  }
+  .river-top, .river-bottom {
+    width: 100%;
+    min-height: 38px;
+    max-height: 82px;
+    overflow-y: auto;
+  }
+  .river-left, .river-right {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 70px;
+    max-height: 145px;
+    overflow-y: auto;
+  }
+
+  /* 手機海底丟牌大小：清晰好認又不撐破版面 */
+  .tile-discard {
+    width: 25px;
+    height: 35px;
+    border-radius: 4px;
+  }
+  .tile-discard .tile-wan .wan-num { font-size: 0.66rem; }
+  .tile-discard .tile-wan .wan-char { font-size: 0.62rem; }
+  .tile-discard .honor-char { font-size: 0.88rem; }
+
+  /* 自己下方區域：個人卡片改精簡橫條 + 手牌雙排自動換行 (每張夠大好點！) */
+  .seat-bottom {
+    padding-top: 2px;
+  }
+  .my-area-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .player-card.self-card {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 8px;
+    gap: 8px;
+  }
+  .player-card.self-card .video-box {
+    width: 50px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .player-card.self-card .player-meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+  }
+  .player-card.self-card .flower-strip {
+    margin-left: auto;
+  }
+  .my-melds-and-flowers {
+    min-height: 0;
+    width: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding: 0 4px;
+  }
+
+  /* 關鍵：手機直向手牌採雙排自然換行 (每排約 9 張)，每張牌寬 ~37px 拇指超好點！ */
+  .my-hand {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px 2.5px;
+    padding: 8px 2px 2px;
+    overflow: visible;
+  }
+  .tile-hand {
+    width: clamp(33px, 10.2vw, 42px);
+    height: clamp(47px, 14.2vw, 58px);
+  }
+  .tile-hand:hover { transform: none; }
+  .tile-hand.selected { transform: translateY(-10px); }
+  .tile-hand.just-drawn { margin-left: 6px; }
+  .tile-hand .tile-wan .wan-num { font-size: 0.96rem; }
+  .tile-hand .tile-wan .wan-char { font-size: 0.9rem; }
+  .tile-hand .honor-char { font-size: 1.28rem; }
+
+  /* 吃碰槓胡操作列 & 聽牌提示浮在手牌上方 */
+  .action-bar {
+    position: fixed;
+    bottom: 185px;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 6px;
+    padding: 6px 10px;
+    max-width: 96vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn-action {
+    min-width: 54px;
+    padding: 8px 13px;
+    font-size: 0.98rem;
+  }
+  .chow-picker {
+    position: fixed;
+    bottom: 242px;
+    max-width: 96vw;
+    overflow-x: auto;
+  }
+  .ting-bar {
+    position: fixed;
+    bottom: 182px;
+    right: 6px;
+    left: 6px;
+    justify-content: center;
+    padding: 5px 8px;
+    overflow-x: auto;
+  }
+
+  .callout-banner {
+    font-size: 1.45rem;
+    padding: 8px 22px;
+  }
+
+  /* 聊天與結算視窗手機全寬優化 */
+  .chat-drawer {
+    width: 100%;
+    max-width: 340px;
+    top: 44px;
+  }
+  .modal { padding: 8px; }
+  .modal-card { max-height: 92dvh; border-radius: 14px; }
+  .modal-header { padding: 12px 14px; }
+  .modal-body { padding: 12px 14px; }
+  .modal-footer { padding: 10px 14px; }
+  .tile-md { width: 28px; height: 40px; }
+}
+
+/* 手機橫向模式 (高度 <= 500px 且為橫向)：單排流體手牌 + 寬螢幕牌桌 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .top-bar {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+  }
+  .top-right .btn-label { display: none; }
+  .wall-pill, .stakes-pill { display: none; }
+  .table-stage {
+    grid-template-columns: 94px 1fr 94px;
+    grid-template-rows: 52px 1fr 78px;
+    padding: 2px 6px calc(3px + env(safe-area-inset-bottom, 0px));
+    gap: 2px;
+  }
+  .hand-back-row { display: none; }
+  .video-box .hand-count-tag { display: inline-block; }
+  .player-card { width: 90px; padding: 3px; }
+  .video-box { height: 34px; }
+  .seat-top .player-card {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .seat-top .video-box { width: 44px; height: 34px; }
+  .center-compass { width: 66px; height: 66px; }
+  .compass-round { font-size: 0.62rem; }
+  .compass-wall { font-size: 0.95rem; }
+  .compass-wind { font-size: 0.6rem; }
+  .river-top, .river-bottom { width: min(440px, 98%); min-height: 34px; max-height: 68px; overflow-y: auto; }
+  .river-left, .river-right { width: 140px; min-height: 64px; max-height: 112px; overflow-y: auto; }
+  .tile-discard { width: 24px; height: 33px; }
+  .tile-discard .tile-wan .wan-num { font-size: 0.62rem; }
+  .tile-discard .tile-wan .wan-char { font-size: 0.6rem; }
+  .tile-discard .honor-char { font-size: 0.85rem; }
+
+  .my-area-row { flex-direction: row; align-items: flex-end; gap: 6px; }
+  .player-card.self-card { width: 90px; flex-direction: column; }
+  .my-hand {
+    flex-wrap: nowrap;
+    gap: 2px;
+    padding: 4px 2px 2px;
+    overflow-x: auto;
+  }
+  .tile-hand {
+    width: clamp(28px, calc((100vw - 155px) / 18), 40px);
+    height: clamp(40px, calc(((100vw - 155px) / 18) * 1.4), 56px);
+  }
+  .tile-hand.selected { transform: translateY(-10px); }
+  .action-bar { bottom: 82px; padding: 5px 10px; }
+  .btn-action { padding: 6px 12px; font-size: 0.92rem; min-width: 50px; }
+  .ting-bar { bottom: 82px; }
 }

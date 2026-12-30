@@ -347,7 +347,9 @@
     $('btn-toggle-sound').addEventListener('click', () => {
       audio.sfxEnabled = !audio.sfxEnabled;
       audio.voiceEnabled = audio.sfxEnabled;
-      $('btn-toggle-sound').textContent = audio.sfxEnabled ? '🔊 音效開' : '🔇 靜音';
+      $('btn-toggle-sound').innerHTML = audio.sfxEnabled
+        ? '🔊<span class="btn-label"> 音效開</span>'
+        : '🔇<span class="btn-label"> 靜音</span>';
     });
 
     $('btn-open-ledger').addEventListener('click', () => {
@@ -416,12 +418,16 @@
     $('btn-toggle-cam').classList.toggle('hidden', !hasStream);
 
     const micBtn = $('btn-toggle-mic');
-    micBtn.textContent = micEnabled ? '🎤 麥克風開' : '🔇 麥克風關';
+    micBtn.innerHTML = micEnabled
+      ? '🎤<span class="btn-label"> 麥克風開</span>'
+      : '🔇<span class="btn-label"> 麥克風關</span>';
     micBtn.classList.toggle('btn-active-on', micEnabled);
     micBtn.classList.toggle('btn-active-off', !micEnabled);
 
     const camBtn = $('btn-toggle-cam');
-    camBtn.textContent = camEnabled ? '📷 鏡頭開' : '🚫 鏡頭關';
+    camBtn.innerHTML = camEnabled
+      ? '📷<span class="btn-label"> 鏡頭開</span>'
+      : '🚫<span class="btn-label"> 鏡頭關</span>';
     camBtn.classList.toggle('btn-active-on', camEnabled);
     camBtn.classList.toggle('btn-active-off', !camEnabled);
   }
@@ -506,6 +512,7 @@
           <div class="avatar-fallback">${p.isBot ? '🤖' : '👤'}</div>
           <span class="wind-tag"></span>
           <span class="dealer-tag hidden">莊</span>
+          <span class="hand-count-tag"></span>
         </div>
         <div class="player-meta">
           <span class="player-name"></span>
@@ -519,6 +526,12 @@
     const dealerTag = card.querySelector('.dealer-tag');
     dealerTag.classList.toggle('hidden', !isDealer);
     dealerTag.textContent = state.dealerStreak > 0 ? `莊連${state.dealerStreak}` : '莊';
+
+    const countTag = card.querySelector('.hand-count-tag');
+    if (countTag) {
+      countTag.textContent = pos === 0 ? '' : `${p.handCount}張`;
+      countTag.classList.toggle('hidden', pos === 0);
+    }
 
     card.querySelector('.player-name').textContent = p.name;
     const scoreEl = card.querySelector('.player-score');
