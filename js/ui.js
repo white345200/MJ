@@ -19,6 +19,8 @@
   let countdownInterval = null;
   let localTurnDeadline = null;
   let lastTickSec = null;
+  let autoPlayOnTing = false;
+  let autoPlayTimer = null;
 
   // 記錄各座位的遠端/本地視訊串流 (避免重繪 DOM 時中斷視訊播放)
   const seatStreams = new Map(); // seat -> MediaStream
@@ -343,6 +345,7 @@
 
     $('btn-toggle-mic').addEventListener('click', () => net.toggleMic());
     $('btn-toggle-cam').addEventListener('click', () => net.toggleCam());
+    $('btn-auto-ting').addEventListener('click', () => toggleAutoPlayOnTing());
 
     $('btn-toggle-sound').addEventListener('click', () => {
       audio.sfxEnabled = !audio.sfxEnabled;
@@ -402,6 +405,9 @@
     $('btn-exit-game').addEventListener('click', () => {
       if (!confirm('確定要離開牌桌返回大廳嗎？')) return;
       if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+      clearAutoPlayTimer();
+      autoPlayOnTing = false;
+      updateAutoTingButton();
       net.destroy();
       engine = null;
       currentState = null;
@@ -482,6 +488,9 @@
 
     // 聽牌提示
     renderTingHint(state);
+
+    // 聽牌自動摸打排程
+    scheduleAutoPlayIfTing(state);
 
     // 結算視窗
     if (state.phase === 'playing') {
@@ -835,14 +844,18 @@
     let evalHand = me.hand;
     let label = '聽牌中：';
 
-    // 若輪到自己且選中了一張牌，模擬打出該牌後是否聽牌
+    // 若輪到自己 (17張)：優先檢查選中的牌，否則檢查不打剛摸那張是否已處於聽牌狀態
     if (me.hand.length % 3 === 2) {
-      if (!selectedTileId) {
+      if (selectedTileId) {
+        evalHand = me.hand.filter(t => t.id !== selectedTileId);
+        label = '打這張可聽：';
+      } else if (me.justDrawnTileId !== null) {
+        evalHand = me.hand.filter(t => t.id !== me.justDrawnTileId);
+        label = '聽牌中：';
+      } else {
         bar.classList.add('hidden');
         return;
       }
-      evalHand = me.hand.filter(t => t.id !== selectedTileId);
-      label = '打這張可聽：';
     }
 
     if (evalHand.length % 3 !== 1) {
@@ -869,6 +882,7 @@
       }
     }
 
+    bar.classList.toggle('auto-active', autoPlayOnTing && label === '聽牌中：');
     bar.innerHTML = `
       <span class="ting-label">🔥 ${label}</span>
       <div class="ting-tiles">
@@ -883,8 +897,98 @@
           `;
         }).join('')}
       </div>
+      <button type="button" class="btn-ting-auto ${autoPlayOnTing ? 'on' : ''}" id="btn-ting-inline-auto">
+        ${autoPlayOnTing ? '⚡ 自動摸打中 (取消)' : '⚡ 開啟自動摸打'}
+      </button>
     `;
+    bar.querySelector('#btn-ting-inline-auto')?.addEventListener('click', () => toggleAutoPlayOnTing());
     bar.classList.remove('hidden');
+  }
+
+  function clearAutoPlayTimer() {
+    if (autoPlayTimer) {
+      clearTimeout(autoPlayTimer);
+      autoPlayTimer = null;
+    }
+  }
+
+  function updateAutoTingButton() {
+    const btn = $('btn-auto-ting');
+    if (!btn) return;
+    btn.classList.toggle('btn-active-on', autoPlayOnTing);
+    btn.innerHTML = autoPlayOnTing
+      ? '⚡<span class="btn-label"> 自動摸打開</span>'
+      : '⚡<span class="btn-label"> 聽牌自動打</span>';
+  }
+
+  function toggleAutoPlayOnTing(forceVal) {
+    autoPlayOnTing = typeof forceVal === 'boolean' ? forceVal : !autoPlayOnTing;
+    clearAutoPlayTimer();
+    updateAutoTingButton();
+    showToast(autoPlayOnTing
+      ? '⚡ 已開啟「聽牌自動摸打」（自摸、胡牌、暗槓/加槓會自動暫停）'
+      : '已關閉聽牌自動摸打');
+    if (currentState) {
+      renderTingHint(currentState);
+      scheduleAutoPlayIfTing(currentState);
+    }
+  }
+
+  /**
+   * 聽牌後自動摸牌打牌邏輯：
+   * - 輪到自己摸牌時：若已聽牌且沒有自摸/暗槓/加槓，短暫延遲後自動打出剛摸進的牌
+   * - 別人打牌觸發回應時：若已聽牌且不能胡，自動「過」牌不打斷聽牌；若能胡則立刻停下來讓你按胡！
+   */
+  function scheduleAutoPlayIfTing(state) {
+    clearAutoPlayTimer();
+    if (!autoPlayOnTing || !state) return;
+    if (state.phase !== 'playing' && state.phase !== 'claim') return;
+
+    const me = state.players[state.mySeat];
+    if (!me) return;
+
+    // 1. 別人打牌時：若已聽牌
+    if (state.phase === 'claim' && state.myClaim && !state.myClaim.responded) {
+      if (me.hand.length % 3 !== 1) return;
+      const waits = Hu.getWaitingTiles(me.hand, me.melds);
+      if (waits.length === 0) return;
+
+      const canHu = state.myClaim.options.some(o => o.type === 'hu');
+      if (canHu) {
+        showToast('🎉 可以胡牌了！已為你保留胡牌按鈕');
+        return;
+      }
+      autoPlayTimer = setTimeout(() => {
+        if (!autoPlayOnTing || !currentState || currentState.phase !== 'claim') return;
+        sendPlayerAction({ action: 'claim', claimAction: { type: 'pass' } });
+      }, 450);
+      return;
+    }
+
+    // 2. 輪到自己出牌時：檢查摸牌前是否已聽牌
+    if (state.phase === 'playing' && state.currentTurn === state.mySeat && me.hand.length % 3 === 2) {
+      if (me.justDrawnTileId === null) return;
+      const handBeforeDraw = me.hand.filter(t => t.id !== me.justDrawnTileId);
+      const waits = Hu.getWaitingTiles(handBeforeDraw, me.melds);
+      if (waits.length === 0) return;
+
+      // 有自摸、暗槓或加槓時暫停讓玩家決定
+      if (state.selfActions && state.selfActions.length > 0) {
+        if (state.selfActions.some(a => a.type === 'self_hu')) {
+          showToast('🎉 自摸胡牌了！快按「自摸胡！」');
+        } else {
+          showToast('⚡ 可暗槓/加槓，已暫停自動摸打');
+        }
+        return;
+      }
+
+      const discardId = me.justDrawnTileId;
+      autoPlayTimer = setTimeout(() => {
+        if (!autoPlayOnTing || !currentState || currentState.phase !== 'playing' || currentState.currentTurn !== currentState.mySeat) return;
+        selectedTileId = null;
+        sendPlayerAction({ action: 'discard', tileId: discardId });
+      }, 650);
+    }
   }
 
   // =========================================================================

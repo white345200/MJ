@@ -987,6 +987,28 @@ select option {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   z-index: 25;
 }
+.ting-bar.auto-active {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(241, 196, 15, 0.45);
+}
+.btn-ting-auto {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8f8f5;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s, background 0.15s;
+}
+.btn-ting-auto:hover { transform: scale(1.04); }
+.btn-ting-auto.on {
+  background: linear-gradient(135deg, #f1c40f, #d4890b);
+  border-color: #fff3bf;
+  color: #1c1404;
+}
 .ting-label {
   font-size: 0.82rem;
   font-weight: 800;
