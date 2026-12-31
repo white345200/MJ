@@ -21,6 +21,9 @@
   let lastTickSec = null;
   let autoPlayOnTing = false;
   let autoPlayTimer = null;
+  let matchTimerInterval = null;
+  let matchAnchorTime = null;
+  let matchFixedElapsedMs = null;
 
   // 記錄各座位的遠端/本地視訊串流 (避免重繪 DOM 時中斷視訊播放)
   const seatStreams = new Map(); // seat -> MediaStream
@@ -405,6 +408,9 @@
     $('btn-exit-game').addEventListener('click', () => {
       if (!confirm('確定要離開牌桌返回大廳嗎？')) return;
       if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+      if (matchTimerInterval) { clearInterval(matchTimerInterval); matchTimerInterval = null; }
+      matchAnchorTime = null;
+      matchFixedElapsedMs = null;
       clearAutoPlayTimer();
       autoPlayOnTing = false;
       updateAutoTingButton();
@@ -452,6 +458,7 @@
     $('compass-round').textContent = `${state.roundWindName}風`;
     $('compass-wall').textContent = state.wallRemaining;
     syncCountdownTimer(state);
+    syncMatchTimer(state);
 
     // 相對座位對應: pos 0=自己(下), 1=下家(右), 2=對家(上), 3=上家(左)
     for (let pos = 0; pos < 4; pos++) {
@@ -658,6 +665,59 @@
 
     updateTimerUI();
     countdownInterval = setInterval(updateTimerUI, 200);
+  }
+
+  function formatDurationClock(ms) {
+    const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
+
+  function formatDurationChinese(ms) {
+    const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) return `${h} 小時 ${m} 分 ${s} 秒`;
+    if (m > 0) return `${m} 分 ${s} 秒`;
+    return `${s} 秒`;
+  }
+
+  function getCurrentMatchElapsedMs() {
+    if (matchFixedElapsedMs !== null) return matchFixedElapsedMs;
+    if (matchAnchorTime !== null) return Math.max(0, Date.now() - matchAnchorTime);
+    return currentState?.matchElapsedMs || 0;
+  }
+
+  function syncMatchTimer(state) {
+    const el = $('hud-match-time');
+    if (!el || !state) return;
+
+    if (state.matchFinished || state.phase === 'game_end') {
+      matchFixedElapsedMs = state.lastSettlement?.matchDurationMs ?? state.matchElapsedMs ?? getCurrentMatchElapsedMs();
+      matchAnchorTime = null;
+      if (matchTimerInterval) {
+        clearInterval(matchTimerInterval);
+        matchTimerInterval = null;
+      }
+      el.textContent = `🏁 ${formatDurationClock(matchFixedElapsedMs)}`;
+      return;
+    }
+
+    matchFixedElapsedMs = null;
+    matchAnchorTime = Date.now() - (state.matchElapsedMs || 0);
+    el.textContent = `⏱ ${formatDurationClock(getCurrentMatchElapsedMs())}`;
+
+    if (!matchTimerInterval) {
+      matchTimerInterval = setInterval(() => {
+        if (!currentState || currentState.phase === 'lobby' || currentState.phase === 'game_end') return;
+        const tEl = $('hud-match-time');
+        if (tEl) tEl.textContent = `⏱ ${formatDurationClock(getCurrentMatchElapsedMs())}`;
+      }, 1000);
+    }
   }
 
   function renderOtherHand(pos, p, reveal) {
@@ -1012,8 +1072,15 @@
     }
 
     const winType = s.isSelfDraw ? '自摸' : (s.isRobbingKong ? `搶槓 (${s.loserName})` : `放槍 (${s.loserName})`);
-    $('settle-title').textContent = `🎉 ${s.winnerName} ${s.isSelfDraw ? '自摸胡牌！' : '胡牌！'}`;
-    $('settle-subtitle').textContent = `${Tiles.WIND_NAMES[(s.roundWind - 1) % 4]}風圈 第${s.handNumber}局・${winType}`;
+    const elapsedText = formatDurationChinese(s.matchDurationMs ?? getCurrentMatchElapsedMs());
+    $('settle-title').textContent = isGameEnd
+      ? `🏆 一將完賽！${s.winnerName} ${s.isSelfDraw ? '自摸胡牌' : '胡牌'}`
+      : `🎉 ${s.winnerName} ${s.isSelfDraw ? '自摸胡牌！' : '胡牌！'}`;
+    $('settle-subtitle').textContent = `${Tiles.WIND_NAMES[(s.roundWind - 1) % 4]}風圈 第${s.handNumber}局・${winType}・耗時 ${elapsedText}`;
+
+    const gameEndBanner = isGameEnd
+      ? `<div class="match-time-banner"><span>🏆 本場（${state.totalRounds === 1 ? '東風戰' : '正宗一將'}）已打完！共 ${state.history.length} 局</span><span>⏱ 總耗時：${elapsedText}</span></div>`
+      : '';
 
     const meldsHtml = s.winningMelds.map(m =>
       `<div class="meld-group">${m.tiles.map(t => `<div class="tile tile-md">${Tiles.renderTileFaceHTML(t)}</div>`).join('')}</div>`
@@ -1030,6 +1097,7 @@
     ).join('');
 
     $('settle-body').innerHTML = `
+      ${gameEndBanner}
       <div class="settle-hand-row">${meldsHtml} ${handHtml} ${flowerHtml}</div>
       <div class="tai-tags">${taiTagsHtml}</div>
       <div class="tai-total-banner">
@@ -1066,6 +1134,15 @@
     if (!currentState) return;
     const players = currentState.players;
     const history = currentState.history || [];
+    const elapsedText = formatDurationChinese(getCurrentMatchElapsedMs());
+    const statusText = currentState.phase === 'game_end' ? '已完賽總耗時' : '目前已進行';
+
+    const timeBannerHtml = `
+      <div class="match-time-banner">
+        <span>${currentState.totalRounds === 1 ? '東風戰' : '正宗一將'}・共 ${history.length} 局</span>
+        <span>⏱ ${statusText}：${elapsedText}</span>
+      </div>
+    `;
 
     const sorted = [...players].sort((a, b) => b.score - a.score);
     const rankHtml = `
@@ -1102,14 +1179,15 @@
         </table>
       `;
 
-    $('ledger-body').innerHTML = rankHtml + historyHtml;
+    $('ledger-body').innerHTML = timeBannerHtml + rankHtml + historyHtml;
   }
 
   function copyLedgerText() {
     if (!currentState) return;
+    const elapsedText = formatDurationChinese(getCurrentMatchElapsedMs());
     const lines = [
       `🀄 台灣正宗 16 張麻將 — 戰績結算 (${currentState.baseScore}底/${currentState.taiScore}台)`,
-      `共進行 ${currentState.history.length} 局`,
+      `共進行 ${currentState.history.length} 局｜⏱ 總耗時：${elapsedText}`,
       '--------------------',
       ...[...currentState.players]
         .sort((a, b) => b.score - a.score)

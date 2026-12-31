@@ -327,12 +327,19 @@ select option {
   flex-wrap: nowrap;
   overflow-x: auto;
 }
-.room-pill, .round-pill, .wall-pill, .stakes-pill {
+.room-pill, .round-pill, .wall-pill, .stakes-pill, .timer-pill {
   font-size: 0.82rem;
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   white-space: nowrap;
+}
+.timer-pill {
+  background: rgba(52, 152, 219, 0.2);
+  border: 1px solid rgba(52, 152, 219, 0.45);
+  color: #aed6f1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .room-pill {
   cursor: pointer;
@@ -1169,6 +1176,20 @@ select option {
   font-size: 0.88rem;
   font-weight: 700;
 }
+.match-time-banner {
+  background: linear-gradient(135deg, rgba(241, 196, 15, 0.22), rgba(46, 204, 113, 0.18));
+  border: 1.5px solid var(--gold);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--gold-soft);
+  font-size: 0.98rem;
+  font-weight: 800;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .tai-total-banner {
   font-size: 1.15rem;
   font-weight: 900;
@@ -1278,7 +1299,7 @@ select option {
     gap: 4px;
     justify-content: flex-end;
   }
-  .room-pill, .round-pill, .wall-pill, .stakes-pill {
+  .room-pill, .round-pill, .wall-pill, .stakes-pill, .timer-pill {
     font-size: 0.72rem;
     padding: 3px 7px;
   }

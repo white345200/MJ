@@ -48,6 +48,14 @@
       this.claimTimer = null;
       this.turnTimer = null;
       this.turnDeadline = null;
+      this.matchStartTime = null;
+      this.matchEndTime = null;
+    }
+
+    getMatchElapsedMs() {
+      if (!this.matchStartTime) return 0;
+      const end = this.matchEndTime || Date.now();
+      return Math.max(0, end - this.matchStartTime);
     }
 
     configureRules({ baseScore, taiScore, totalRounds, turnTimeLimit }) {
@@ -76,6 +84,8 @@
       this.dealerStreak = 0;
       this.handNumber = 0;
       this.history = [];
+      this.matchStartTime = Date.now();
+      this.matchEndTime = null;
       for (const p of this.players) {
         p.score = 0;
       }
@@ -657,6 +667,10 @@
         this.advanceDealer();
       }
 
+      if (this.phase === 'game_end') {
+        settlement.matchDurationMs = this.getMatchElapsedMs();
+      }
+
       this.onEvent({ type: isSelfDraw ? 'self_hu' : 'hu', seat: winnerSeat, playerName: winner.name, settlement });
       this.emitState();
     }
@@ -694,6 +708,7 @@
         this.roundWind++;
         if (this.roundWind > this.totalRounds) {
           this.phase = 'game_end';
+          this.matchEndTime = Date.now();
         }
       }
     }
@@ -874,6 +889,8 @@
         totalRounds: this.totalRounds,
         turnTimeLimit: this.turnTimeLimit,
         turnRemainingMs: this.turnDeadline ? Math.max(0, this.turnDeadline - Date.now()) : 0,
+        matchElapsedMs: this.getMatchElapsedMs(),
+        matchFinished: this.phase === 'game_end',
         roundWind: this.roundWind,
         roundWindName: WIND_NAMES[(this.roundWind - 1) % 4],
         dealerSeat: this.dealerSeat,
